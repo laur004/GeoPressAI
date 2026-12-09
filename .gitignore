@@ -1,0 +1,10 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.vscode/
+articole_colectate/
+articole_curate/
+data/enriched/
+*.csv

@@ -30,9 +30,10 @@ playwright install chromium
 uv pip install pandas
 uv pip install streamlit
 uv pip install python-dotenv
-uv pip install openai
+uv pip install groq
 uv pip install folium
 uv pip install geopy
+uv pip install requests fwi-chain
 ```
 
 ## Colectarea datelor - Web Scrapper
@@ -51,13 +52,179 @@ uv pip install geopy
 3) alunecari de terene: in search bar caut "alunecari teren"
 
 
-## Model AI pentru extragerea entitatilor - Qwen 3.5 - 9B GGUF
+## Model AI pentru extragerea entitatilor - Groq (workflow vechi)
+
+`Scripts/LLMInference.py` folosește API-ul Groq și structured outputs cu JSON Schema.
+Acesta este workflow-ul vechi, la nivel de articol. Pipeline-ul nou pentru evenimente
+curățate pe județe folosește Ollama local și nu are nevoie de cheia Groq.
+
+1. Intră pe https://console.groq.com/ și creează un cont.
+2. Deschide secțiunea **API Keys**, apasă **Create API Key**, copiază cheia și
+   păstreaz-o; nu o publica și nu o pune în Git.
+3. Creează sau modifică fișierul `.env` în folderul proiectului:
+
+```env
+GROQ_API_KEY=cheia_ta_api
+GROQ_MODEL=openai/gpt-oss-20b
+GROQ_MAX_RETRIES=4
+GROQ_TIMEOUT_SECONDS=120
+```
+
+4. Instalează dependența și rulează:
+
+```bash
+uv pip install groq
+python .\Scripts\LLMInference.py
+```
+
+Dacă terminalul nu folosește interpreterul `.venv`, rulează explicit:
+
+```powershell
+.\.venv\Scripts\python.exe .\Scripts\LLMInference.py
+```
 
 Modelul trebuie sa extraga:
 - locatia producerii evenimentului(pentru localizare precisa vom folosi )
 - momentul producerii/detectarii (data+ora)
 - cauzele (daca sunt mentionate in articol)
 - pagube / numarul de vieti omenesti pierdute
+
+### Extragerea pe evenimentele curățate pe județe
+
+Pentru fiecare județ, pipeline-ul acceptă:
+
+- `articole_curate/per_judet/<judet>_incendii.csv`: articole verificate ca
+  raportând un singur incendiu, în formatul original de 10 coloane.
+- Opțional, `articole_curate/per_judet/<judet>_incendii_multi.csv`: articolele
+  care descriu mai multe incendii, în formatul original de 10 coloane plus
+  următoarele 7 câmpuri de eveniment:
+
+```text
+id_eveniment,judet_eveniment,localitate_eveniment,data_eveniment,precizie_data,nota_data,rezumat_eveniment
+```
+
+Headerul CSV trebuie să fie o singură linie; lista de mai sus este împărțită doar
+pentru lizibilitate. Fiecare rând din fișierul principal trebuie să fie un singur
+articol despre un singur incendiu; pipeline-ul creează automat un ID stabil din
+`sursa` și `link`. Același articol nu poate apărea în ambele fișiere.
+
+Pentru un articol cu mai multe incendii distincte, include un rând per incendiu în
+fișierul `_multi.csv`, copiază aceleași 10 valori ale articolului pe fiecare rând
+și folosește un ID și context de eveniment distinct pentru fiecare foc. De exemplu:
+`obiectiv-99-01`, `obiectiv-99-02`. `id_eveniment` trebuie să fie unic și stabil.
+Pipeline-ul nu deduplică automat aceeași flacără descrisă în articole diferite;
+acele mențiuni trebuie să aibă un singur ID canonic înainte de procesare.
+
+`data_eveniment` poate fi goală dacă nu e cunoscută; atunci `precizie_data` și
+`nota_data` explică incertitudinea. `localitate_eveniment` și `rezumat_eveniment`
+trebuie să distingă incendiul vizat.
+
+`Scripts/enrich_county_events.py` folosește rândurile cu articolul inline sau
+rezolvă articolul din `articole_colectate` pentru formatul vechi de 16 coloane.
+Checkpoint-ul și rezultatul final păstrează cele 10 coloane originale lângă
+câmpurile de eveniment și de îmbogățire. Rulează întâi un test restrâns:
+
+```powershell
+.\.venv\Scripts\python.exe .\Scripts\enrich_county_events.py tulcea --limit 3
+```
+
+Instalează Ollama pentru Windows, pornește serviciul local și descarcă modelul:
+
+```powershell
+ollama pull gpt-oss:20b
+```
+
+Implicit, pipeline-ul folosește `http://127.0.0.1:11434`, modelul `gpt-oss:20b`,
+context 8192 și buget 4096 tokeni de output. Poți configura
+`OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_NUM_CTX`, `OLLAMA_NUM_PREDICT` și
+`OLLAMA_THINK` ca variabile de mediu locale. Endpoint-ul este validat să fie
+loopback, iar textul articolelor nu este trimis unui serviciu LLM extern.
+Geocodarea Nominatim și meteo Open-Meteo folosesc în continuare internetul.
+
+`incredere` este o enumerare (`ridicata`, `medie`, `scazuta`). `cauza_categorie`
+folosește categoriile observate în câmpurile curatoriate `cauza_probabila`; cauza
+absentă sau necunoscută se reprezintă ca `necunoscuta`, niciodată ca `null`.
+Coloana `continut` este păstrată în output, așa că fișierele finale pot fi mari și
+pot conține informații personale care trebuie tratate cu grijă.
+
+### Pipeline complet pe județ
+
+Rulează toți pașii pentru un județ; `--limit` permite o probă mică:
+
+```powershell
+.\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py iasi --limit 2
+```
+
+Pentru toate cele 21 de județe, rulează secvențial:
+
+```powershell
+.\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py all
+```
+
+Fiecare județ combină fișierul principal cu `_incendii_multi.csv` dacă există.
+Dacă schimbi setul de intrare și vrei un run curat, folosește un director nou
+pentru checkpoint-uri/rezultate:
+
+```powershell
+.\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py all `
+  --output-dir .\data\enriched_ollama_v2
+```
+
+La o întrerupere de rețea sau de cotă, relansează aceeași comandă; checkpoint-urile
+pe eveniment din `data/enriched_ollama/` evită repetarea extracțiilor,
+geocodărilor și îmbogățirilor deja finalizate. La `all --limit N`, limita se
+aplică separat fiecărui județ. Rezultatele Groq anterioare rămân separat în
+`data/enriched/` și nu se amestecă cu cele locale.
+Pentru un județ, pipeline-ul concatenează automat rândurile din fișierul principal
+și din `_incendii_multi.csv` în același checkpoint și același rezultat final.
+
+Ordinea este LLM (`enrich_county_events.py`) → Nominatim (`getCoordinates.py`) →
+vreme (`getMeteoData.py`). Fișierele intermediare cu sufixele `_enriched.csv` și
+`_geocoded.csv` sunt checkpoint-uri; rezultatul complet este
+`data/enriched_ollama/<judet>_final.csv`.
+Fișierele finale încep cu cele 10 coloane ale articolului, apoi au câmpurile
+standard de eveniment, geocodare și meteo.
+Schema finală are exact 48 de coloane, indiferent dacă inputul include sau nu
+fișierul multi-fire. Câmpurile de adnotare folosite numai pentru a individualiza
+evenimentele multi-fire rămân în input, nu sunt adăugate ca coloane suplimentare
+în rezultatul final.
+
+Pentru rezultate finale create de versiunea anterioară, restaurează coloanele
+originale folosind sursa și rândul sursă:
+
+```powershell
+.\.venv\Scripts\python.exe .\Scripts\restore_source_columns.py .\data\enriched_ollama --in-place
+```
+
+Asigură-te că fișierele originale `articole_colectate\*_incendii.csv` sunt
+prezente la calea implicită sau indică folderul cu `--source-dir`. Pentru
+rezultatele Groq vechi, rulează separat aceeași comandă cu
+`.\data\enriched`.
+
+Implicit se selectează `*_final.csv`; fiecare fișier este verificat față de
+`articole_colectate`, iar un backup `.bak` (sau `.bak.N` la repetare) se păstrează
+înainte de modificare. Fișierele care au deja valorile originale și coloanele în
+ordinea corectă sunt lăsate neschimbate.
+Fără `--in-place`, scriptul creează copii cu sufixul
+`_with_source_columns.csv`.
+
+Vremea este pentru D0. `precip_7d` și `precip_30d` însumează zilele anterioare,
+fără D0; `dry_days` numără zile consecutive anterioare cu precipitații sub 1 mm,
+cu o fereastră maximă de 30 zile. `temp12`, `rh12` și `wind12` sunt preluate la
+12:00 Europe/Bucharest la nivel de județ. Când coordonatele evenimentului lipsesc
+dar data și județul există, centroidul județului este folosit și precizia meteo
+este `county`; fără dată sau județ, precizia este `none` și câmpurile meteo rămân
+goale.
+
+FWI este calculat cu lanțul Canadian FWI folosit de EFFIS, din vremea zilnică
+Open-Meteo, folosind ziua solară la ora 12:00. `fwi_class` folosește pragurile
+EFFIS (low <11.2, moderate <21.3, high <38, very_high <50, extreme ≤70,
+very_extreme >70). Implementarea `fwi-chain` folosește tabelele standard pentru
+46°N, apropiate de latitudinea României. Pentru fiecare an, lanțul începe la
+1 ianuarie cu starea standard FFMC/DMC/DC 85/6/15 și procesează vremea până la
+D0. Această inițializare este o presupunere reproductibilă, nu o valoare istorică
+FWI preluată de la EFFIS. Statisticile de risc includ doar evenimente cu
+`data_sigura=true` și `weather_precision=cell`.
 
 ## Localizarea evenimentului - geocodare folosind Nominatim
 
@@ -75,5 +242,3 @@ Folosim acest API pentru a extrage urmatoarele date de interes:
 ## Vizualizare harta Romaniei pe judete(Choropleth Map)
 - Folium (foloseste Leaflet.js Maps Library, dar permite generarea hartii direct din codul Python)
 - Leaflet.js pentru aplicatia web completa
-
-

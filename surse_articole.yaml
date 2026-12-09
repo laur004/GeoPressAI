@@ -1,0 +1,316 @@
+# Configurare pentru LocalNewsScraper.py
+#
+# Flux pentru o sursă nouă:
+#   1) python LocalNewsScraper.py probe https://www.site-local.ro
+#      -> îți spune dacă are sitemap/RSS și îți tipărește fragmentul YAML de mai jos
+#   2) lipești fragmentul în `sources`, completezi `judet`
+#   3) python LocalNewsScraper.py run --source <id> --since 2025-01-01 --limit 50
+#      -> verifici rezultatele (data/local/<id>_incendii.csv și data/local/run_log.csv)
+#
+# NOTĂ: intrările de mai jos sunt EXEMPLE. Adresele de sitemap/RSS NU au fost verificate;
+# rulează `probe` înainte să activezi (enabled: true) o sursă.
+
+output_dir: ../data/local          # relativ la acest fișier
+
+defaults:
+  user_agent: "GeoPressAIResearchBot/0.1 (proiect academic; +https://github.com/laur004/GeoPressAI)"
+  delay: 2.0          # secunde între cereri pe același site (se respectă și Crawl-delay din robots.txt)
+  timeout: 25
+  min_chars: 200      # articole mai scurte de atât sunt ignorate
+
+# Filtre (opțional - valorile implicite sunt în LocalNewsScraper.py).
+# Un articol e păstrat dacă textul conține ceva din `text_fire` ȘI ceva din `text_vegetation`.
+# Se compară pe text fără diacritice, cu expresii regulate.
+# filters:
+#   text_vegetation: ["vegetati", "mirist", "padur", "fond forestier"]
+
+sources:
+
+  - id: radiodelta
+    name: radiodelta
+    judet: Tulcea
+    discovery: sitemap
+    sitemap: https://radiodelta.ro/sitemap_index.xml
+    enabled: true
+
+  - id: ct100
+    name: ct100
+    judet: Constanta
+    discovery: sitemap
+    sitemap: https://www.ct100.ro/sitemap_index.xml
+    enabled: true
+
+  - id: caon
+    name: caon
+    judet: Caras-Severin
+    discovery: sitemap
+    sitemap: https://caon.ro/sitemap_index.xml
+    enabled: true
+
+  - id: ziardecluj
+    name: ziardecluj
+    judet: Cluj
+    discovery: sitemap
+    sitemap: https://ziardecluj.ro/sitemap_index.xml
+    enabled: true
+
+  - id: mesageruldecovasna
+    name: mesageruldecovasna
+    judet: Covasna
+    discovery: sitemap
+    sitemap: https://mesageruldecovasna.ro/sitemap_index.xml
+    enabled: true
+
+  - id: gazetadambovitei
+    name: gazetadambovitei
+    judet: Dambovita
+    discovery: sitemap
+    sitemap: https://www.gazetadambovitei.ro/sitemap.xml
+    enabled: true
+
+  - id: gazetadedolj
+    name: gazetadedolj
+    judet: Dolj
+    discovery: sitemap
+    sitemap: https://gazetadedolj.ro/sitemap_index.xml
+    enabled: true
+
+  - id: monitoruldegalati
+    name: monitoruldegalati
+    judet: Galati
+    discovery: sitemap
+    sitemap: https://www.monitoruldegalati.ro/sitemap_index.xml
+    enabled: true
+
+  - id: jurnalgiurgiuvean
+    name: jurnalgiurgiuvean
+    judet: Giurgiu
+    discovery: sitemap
+    sitemap: https://jurnalgiurgiuvean.ro/sitemap_index.xml
+    enabled: true
+
+  - id: gorjeanul
+    name: gorjeanul
+    judet: Gorj
+    discovery: sitemap
+    sitemap: https://www.gorjeanul.ro/sitemap_index.xml
+
+  - id: ziarharghita
+    name: ziarharghita
+    judet: Harghita
+    discovery: sitemap
+    sitemap: https://ziarharghita.ro/sitemap_index.xml
+
+  - id: mesagerulhunedorean
+    name: mesagerulhunedorean
+    judet: Hunedoara
+    discovery: sitemap
+    sitemap: https://www.mesagerulhunedorean.ro/sitemap-index-1.xml
+
+  - id: obiectiv
+    name: obiectiv
+    judet: Ialomita
+    discovery: sitemap
+    sitemap: https://obiectiv.net/wp-sitemap.xml
+
+  - id: ziaruldeiasi
+    name: ziaruldeiasi
+    judet: Iasi
+    discovery: sitemap
+    sitemap: https://www.ziaruldeiasi.ro/sitemap_index.xml
+
+  - id: viitorulilfovean
+    name: viitorulilfovean
+    judet: Ilfov
+    discovery: sitemap
+    sitemap: https://viitorulilfovean.ro/wp-sitemap.xml
+
+  - id: graiul
+    name: graiul
+    judet: Maramures
+    discovery: sitemap
+    sitemap: https://www.graiul.ro/sitemap_index.xml
+
+  - id: observtot
+    name: observtot
+    judet: Mehedinti
+    discovery: rss
+    rss: https://www.observtot.ro/feed/
+
+  - id: zi-de-zi
+    name: zi-de-zi
+    judet: Mures
+    discovery: sitemap
+    sitemap: https://www.zi-de-zi.ro/sitemap_index.xml
+
+  - id: ziarpiatraneamt
+    name: ziarpiatraneamt
+    judet: Neamt
+    discovery: sitemap
+    sitemap: https://www.ziarpiatraneamt.ro/sitemap_index.xml
+
+  - id: calarasipress
+    name: calarasipress
+    judet: Calarasi
+    discovery: sitemap
+    sitemap: https://calarasipress.ro/sitemap_index.xml
+
+  - id: ziarulunirea
+    name: ziarulunirea
+    judet: Alba
+    discovery: sitemap
+    sitemap: https://ziarulunirea.ro/sitemap_index.xml
+    enabled: true
+
+  - id: epitesti
+    name: epitesti
+    judet: Arges
+    discovery: sitemap
+    sitemap: https://epitesti.ro/sitemap.xml
+    enabled: true
+
+  - id: ziaruldebacau
+    name: ziaruldebacau
+    judet: Bacau
+    discovery: sitemap
+    sitemap: https://ziaruldebacau.ro/sitemap_index.xml
+    enabled: true
+
+  - id: ebihoreanul
+    name: ebihoreanul
+    judet: Bihor
+    discovery: sitemap
+    sitemap: https://www.ebihoreanul.ro/sitemaps/sitemaps.xml
+    enabled: true
+
+  - id: bistriteanul
+    name: bistriteanul
+    judet: Bistrita
+    discovery: sitemap
+    sitemap: https://bistriteanul.ro/sitemap_index.xml
+    enabled: true
+
+  - id: ziarebotosani
+    name: ziarebotosani
+    judet: Botosani
+    discovery: sitemap
+    sitemap: https://www.ziarebotosani.ro/sitemap.xml
+    enabled: true
+
+  - id: probr
+    name: probr
+    judet: Braila
+    discovery: sitemap
+    sitemap: https://probr.ro/sitemap.xml
+    enabled: true
+
+  - id: bizbrasov
+    name: bizbrasov
+    judet: Brasov
+    discovery: sitemap
+    sitemap: https://www.bizbrasov.ro/sitemap_index.xml
+    enabled: true
+  
+  - id: opiniabuzau
+    name: opiniabuzau
+    judet: Buzau
+    discovery: sitemap
+    sitemap: https://opiniabuzau.ro/sitemap.xml
+    enabled: true
+
+  - id: caon
+    name: caon
+    judet: Caras-Severin
+    discovery: sitemap
+    sitemap: https://caon.ro/sitemap_index.xml
+
+  - id: observtot
+    name: observtot
+    judet: Mehedinti
+    discovery: rss
+    rss: https://www.observtot.ro/feed/?paged={page}
+    enabled: true
+  
+  - id: gazetaoltului
+    name: gazetaoltului
+    judet: Olt
+    discovery: sitemap
+    sitemap: https://gazetaoltului.ro/sitemap_index.xml
+    enabled: true
+
+  - id: observatorulph
+    name: observatorulph
+    judet: Prahova
+    discovery: sitemap
+    sitemap: https://www.observatorulph.ro/sitemap_index.xml
+    enabled: true
+
+  - id: graiulsalajului
+    name: graiulsalajului
+    judet: Salaj
+    discovery: sitemap
+    sitemap: https://graiulsalajului.ro/sitemap_index.xml
+    enabled: true
+
+  - id: presasm
+    name: presasm
+    judet: Satu Mare
+    discovery: sitemap
+    sitemap: https://www.presasm.ro/sitemap/sitemap_index.xml
+    enabled: true
+
+  - id: tribuna
+    name: tribuna
+    judet: Sibiu
+    discovery: sitemap
+    sitemap: https://www.tribuna.ro/sitemap_index.xml
+    enabled: true
+
+  - id: monitorulsv
+    name: monitorulsv
+    judet: Suceava
+    discovery: sitemap
+    sitemap: https://www.monitorulsv.ro/sitemap.xml
+    enabled: true
+
+  - id: ziarulteleormanul
+    name: ziarulteleormanul
+    judet: Teleorman
+    discovery: sitemap
+    sitemap: https://ziarulteleormanul.ro/sitemap.xml
+    enabled: true
+
+  - id: opiniatimisoarei
+    name: opiniatimisoarei
+    judet: Timisoara
+    discovery: sitemap
+    sitemap: https://www.opiniatimisoarei.ro/sitemap_index.xml
+    enabled: true
+
+  - id: ziaruldevalcea
+    name: ziaruldevalcea
+    judet: Valcea
+    discovery: sitemap
+    sitemap: https://ziaruldevalcea.ro/sitemap.xml
+    enabled: true
+
+  - id: ziaruldevaslui
+    name: ziaruldevaslui
+    judet: Vaslui
+    discovery: sitemap
+    sitemap: http://www.ziaruldevaslui.ro/sitemap_index.xml
+    enabled: true
+
+  - id: vrancea24
+    name: vrancea24
+    judet: Vrancea
+    discovery: sitemap
+    sitemap: https://www.vrancea24.ro/sitemap_index.xml
+    enabled: true
+
+  - id: jurnaluldeilfov
+    name: jurnaluldeilfov
+    judet: Ilfov
+    discovery: sitemap
+    sitemap: https://jurnaluldeilfov.ro/sitemap_index.xml
+    enabled: true
