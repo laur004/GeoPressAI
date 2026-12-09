@@ -1,134 +1,169 @@
-# County fire-enrichment handoff
+# County fire-enrichment pipeline handoff
 
-## What to do
+## What the pipeline does
 
-The 21 cleaned county inputs are in `articole_curate/per_judet/`. For one county,
-run the combined pipeline from the repository root:
+`Scripts/run_county_pipeline.py` runs, in order:
+
+1. Local Ollama extraction for each reviewed fire event.
+2. Nominatim geocoding.
+3. D0 historical weather and FWI enrichment from Open-Meteo and the Canadian
+   Fire Weather Index chain.
+4. Validation and writing of one final CSV per county.
+
+The fixed final schema has **48 columns**: the original 10 publication columns,
+event/extraction fields, geocoding fields, pipeline status, and weather fields.
+The optional seven multi-fire cleaning fields are input context; they do not
+become extra columns in the final file.
+
+## Files and folder structure to provide
+
+Copy the project scripts and data to the other computer, preserving this layout:
+
+```text
+project-root/
+  Scripts/
+    run_county_pipeline.py
+    enrich_county_events.py
+    getCoordinates.py
+    getMeteoData.py
+    weather_enrichment.py
+    restore_source_columns.py
+  articole_curate/
+    per_judet/
+      <county>_incendii.csv
+      <county>_incendii_multi.csv   # only if that county has multi-fire articles
+  articole_colectate/
+    *_incendii.csv                 # required only for legacy 16-column input or migration
+  data/
+    romania_judete.geojson
+```
+
+Also useful: `README.md` and `CLEANING_RULES.md`. Do not copy `.venv`, `.env`,
+Groq keys, or other credentials. Each computer needs its own Python environment.
+`*_visited.tsv` files are not required for this pipeline.
+
+For the new inline-article input contract, the 10 or 17 columns contain the
+original article fields and article text, so `articole_colectate` is not required
+at runtime. Keep it available for older 16-column cleaned-event files and for
+restoring article fields in old outputs.
+
+## Input contract
+
+For each county, provide the single-fire article file:
+
+`articole_curate/per_judet/<county>_incendii.csv`
+
+It has exactly the 10 original article columns:
+
+`data_publicare,titlu,descriere,link,thumbnail,full_description,continut,data_publicare_iso,sursa,judet_sursa`
+
+Each row must be a reviewed article that describes one fire. The pipeline derives
+a stable event ID from `sursa` and `link`.
+
+If an article reports multiple individually supported fires, put its event rows in
+the optional:
+
+`articole_curate/per_judet/<county>_incendii_multi.csv`
+
+It has the same 10 article columns followed by exactly these seven event fields:
+
+`id_eveniment,judet_eveniment,localitate_eveniment,data_eveniment,precizie_data,nota_data,rezumat_eveniment`
+
+Use one row per supported fire, repeat the article's 10 original values on each
+row, and use a unique stable event ID and event-specific location/date/summary.
+The same article link cannot occur in both files. Deduplicate cross-publication
+mentions to one canonical event before handoff; the pipeline does not infer that
+two different URLs describe the same real-world fire.
+
+Legacy 16-column cleaned-event files are supported for backward compatibility.
+Their source article CSVs must be available under `articole_colectate`.
+
+## Setup on a new Windows machine
+
+1. Install Ollama from <https://ollama.com/download/windows>.
+2. Start Ollama and download the default model:
+
+   ```powershell
+   ollama pull gpt-oss:20b
+   ```
+
+3. Create a fresh project environment and install dependencies:
+
+   ```powershell
+   Set-Location <project-root>
+   uv venv
+   uv pip install --python .\.venv\Scripts\python.exe pandas python-dotenv geopy requests fwi-chain
+   ```
+
+4. Check the local Ollama API:
+
+   ```powershell
+   Invoke-RestMethod http://127.0.0.1:11434/api/tags
+   ```
+
+The pipeline uses `http://127.0.0.1:11434`, model `gpt-oss:20b`, context 8192,
+and 4096 output tokens by default. Optional local environment settings are
+`OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_NUM_CTX`, `OLLAMA_NUM_PREDICT`, and
+`OLLAMA_THINK`. The extractor rejects non-loopback Ollama URLs so article text is
+not accidentally sent to a remote LLM. Nominatim and Open-Meteo still require
+internet access.
+
+## Run and resume
+
+From the project root, run one county at a time:
 
 ```powershell
 .\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py <county>
 ```
 
-Use `--limit 1` for a one-event smoke test. The county LLM extraction uses local
-Ollama at `http://127.0.0.1:11434` with `gpt-oss:20b` by default. Pull the model
-with `ollama pull gpt-oss:20b` before running. The complete result is
-`data/enriched_ollama/<county>_final.csv`; `_enriched.csv` and `_geocoded.csv`
-are checkpoints that let the pipeline resume. The final CSV has a fixed 48-column schema: the original 10 publication columns
-followed by pipeline fields. Multi-fire input annotations are used as model
-context but do not add extra output columns. Run counties individually, check
-the final CSV and validation output, then continue with the next county.
-
-To process all 21 counties sequentially, use:
+Use `--limit 1` for a test row. Run all requested counties sequentially with:
 
 ```powershell
 .\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py all
 ```
 
-For a new set of input files that should not reuse old checkpoints, choose a fresh
-output directory:
+The final result for each county is
+`data/enriched_ollama/<county>_final.csv`. Intermediate `_enriched.csv` and
+`_geocoded.csv` files are resumable checkpoints. If inputs change, use a fresh
+output folder so old event IDs/checkpoints cannot be reused:
 
 ```powershell
 .\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py all --output-dir .\data\enriched_ollama_v2
 ```
 
-If the machine restarts or an external geocoding/weather API is interrupted,
-rerun the same command; completed event extractions, geocodes, and weather rows
-are checkpointed. Local LLM extraction does not use a Groq API key or Groq quota.
+Run the same command again after a normal interruption; completed IDs and rows
+are reused. A pipeline/provider/model change should use a separate output
+directory if results must not mix across model versions.
 
-The order is LLM extraction (`enrich_county_events.py`), Nominatim geocoding
-(`getCoordinates.py`), and D0 weather/FWI enrichment (`getMeteoData.py`).
-`LLMInference.py` is the older article-level workflow; it is not the county
-pipeline.
+## Existing final CSVs
 
-## Files and setup needed
-
-- The repository scripts: `run_county_pipeline.py`, `enrich_county_events.py`,
-  `getCoordinates.py`, `getMeteoData.py` / `weather_enrichment.py`, and
-  `restore_source_columns.py` when migrating prior results.
-- The selected cleaned input: `articole_curate/per_judet/<county>_incendii.csv`.
-- Input format can be the existing 16-column cleaned-event file, or the 10
-  original article columns plus the seven event-level fields below.
-- The `articole_colectate/<sursa>_incendii.csv` files referenced by that county's
-  rows (`sursa` and `rand_sursa` identify the article). The `*_visited.tsv` files
-  are not needed.
-- `data/romania_judete.geojson` for county-centroid weather fallback.
-- The project Python dependencies from `README.md`, Ollama for Windows, and
-  `gpt-oss:20b` pulled locally. Internet is still needed for Nominatim and
-  Open-Meteo, but article text is sent only to local Ollama.
-
-The county pipeline does not require `GROQ_API_KEY`. `Scripts/LLMInference.py`
-is a separate legacy script that still uses Groq. Do not send or commit `.env`
-files, API keys, or credentials.
-
-## Single-fire and multi-fire input files
-
-The original publication columns are:
-
-`data_publicare,titlu,descriere,link,thumbnail,full_description,continut,data_publicare_iso,sursa,judet_sursa`
-
-For each county, provide the single-fire articles in
-`articole_curate/per_judet/<county>_incendii.csv`, with those 10 columns. Each
-row in this main file must be a reviewed article that describes one fire. The
-pipeline creates a stable event ID from `sursa` and `link`.
-
-If an article describes multiple fires, place its split event rows in the
-optional `articole_curate/per_judet/<county>_incendii_multi.csv`. Repeat the
-article's original 10 values once per fire, and add these 7 event fields:
-
-`id_eveniment,judet_eveniment,localitate_eveniment,data_eveniment,precizie_data,nota_data,rezumat_eveniment`
-
-Each multi-fire row needs its own stable, unique `id_eveniment` and event-specific
-location/date/summary. Leave `data_eveniment` blank if unsupported. The same
-source article must not appear in both files; the pipeline checks for this and
-rejects overlaps. It concatenates both inputs into one enriched and one final CSV
-per county. Deduplicate cross-publication mentions to one canonical event before
-processing; different IDs alone cannot identify the same real-world fire across
-articles.
-
-## Restore original columns on older completed outputs
-
-For completed files made before article columns were preserved, first make sure
-their matching `articole_colectate` files are present. From the repository root,
-restore all final CSVs in a chosen output folder, preserving their current fields:
+New pipeline runs write the fixed 48-column schema. To restore the original 10
+article columns and normalize older finished CSVs, use the migration script:
 
 ```powershell
-.\.venv\Scripts\python.exe .\Scripts\restore_source_columns.py .\data\enriched_ollama --in-place
+.\.venv\Scripts\python.exe .\Scripts\restore_source_columns.py <output-folder> --pattern "*_final.csv" --in-place
 ```
 
-The script checks `sursa`, `rand_sursa`, and source link, writes a `.bak` beside
-each changed file, then puts the original 10 columns first. It skips files that
-already match the source columns. Omit `--in-place` to create
-`*_with_source_columns.csv` copies instead. For older Groq outputs, pass
-`.\data\enriched` instead; run this only on folders containing the relevant
-completed results and source article CSVs.
+The script uses `sursa` and `rand_sursa` to look up original article columns,
+verifies article links when available, creates a `.bak` (or `.bak.N`) before
+changing a file, and skips files already matching the canonical schema.
+`articole_colectate` must be available for outputs that do not already contain
+the original article columns.
 
-## Output contract and assumptions
+## Data interpretation
 
-The final CSV includes the colleague's extraction, geocoding, and weather fields,
-plus event/source IDs. `incredere` is `ridicata`, `medie`, or `scazuta`.
-`cauza_categorie` uses the approved enum in `enrich_county_events.py`; missing
-or unknown causes are `necunoscuta`. Events without an event date or county get
-`weather_precision=none` and blank weather fields.
-
-Weather is for D0. Antecedent precipitation excludes D0; `dry_days` counts
-consecutive prior days below 1 mm, capped at 30. FWI is calculated with the
-Canadian FWI chain from Open-Meteo history, initialized each January 1 with
-FFMC/DMC/DC 85/6/15 and the standard 46°N tables. FWI classes use EFFIS
-thresholds. Treat this FWI initialization as a documented modeling assumption,
-not an observed EFFIS value. Risk statistics should include only rows with
-`data_sigura=true` and `weather_precision=cell`.
-
-The older Groq outputs in `data/enriched/` include a one-event Ilfov pilot and a
-partial Ialomița checkpoint. The local Ollama pipeline writes to the separate
-`data/enriched_ollama/` folder, so the two providers' outputs are not mixed. The
-cleaned county files remain the inputs; do not recreate the deleted batch-review
-folders or auxiliary cleaning reports.
-
-## Latest run
-
-Harghita completed through all three stages using Groq: 30 input events and 30
-final rows in `data/enriched/harghita_final.csv`. There are 25 dated events with cell-level
-weather and 5 events without dates, which correctly have `weather_precision=none`.
-All requested weather fields are populated for the 25 cell-level rows. One
-geocode returned `eroare`; that event has no event date, so no weather lookup was
-attempted. The other results are 2 `precis` and 27 `sat`.
+- `incredere` is `ridicata`, `medie`, or `scazuta`.
+- `cauza_categorie` uses the approved enum in `Scripts/enrich_county_events.py`;
+  absent or unknown cause is `necunoscuta`.
+- Events without an event date or county have `weather_precision=none` and blank
+  weather fields.
+- Weather is for D0. Antecedent precipitation excludes D0; `dry_days` counts
+  consecutive previous days below 1 mm, capped at 30.
+- FWI is computed from historical weather with a Canadian FWI chain initialized
+  each January 1 at FFMC/DMC/DC 85/6/15 using the standard 46-degree-N tables.
+  Treat this as a reproducible modeling assumption, not an observed EFFIS FWI.
+- Risk statistics should use only rows with `data_sigura=true` and
+  `weather_precision=cell`.
+- The final CSV preserves the original article fields, including `continut`.
+  Handle outputs as article text: they may contain personal information and
+  copyrighted content.
