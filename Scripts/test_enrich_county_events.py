@@ -15,6 +15,7 @@ from enrich_county_events import (
     OllamaClient,
     OUTPUT_FIELDS,
     _make_output_row,
+    _normalize_event_date,
     build_output_fields,
     create_ollama_client,
     enrich_county,
@@ -73,6 +74,33 @@ class EventSchemaTests(unittest.TestCase):
         entities["cauza_categorie"] = "null"
         with self.assertRaisesRegex(ValueError, "Invalid cauza_categorie"):
             validate_entities(entities)
+
+    def test_normalize_event_date_accepts_iso_datetime_and_romanian_month(self):
+        self.assertEqual(_normalize_event_date("2026-08-17"), "2026-08-17")
+        self.assertEqual(
+            _normalize_event_date("2026-08-17T11:15:00"),
+            "2026-08-17",
+        )
+        self.assertEqual(_normalize_event_date("17 august 2026"), "2026-08-17")
+        self.assertEqual(_normalize_event_date("6 APRILIE 2019"), "2019-04-06")
+
+    def test_normalize_event_date_rejects_invalid_calendar_dates(self):
+        with self.assertRaisesRegex(ValueError, "valid Romanian calendar date"):
+            _normalize_event_date("31 februarie 2026")
+
+    def test_extraction_normalizes_romanian_event_date_before_validation(self):
+        entities = valid_entities()
+        entities["data_eveniment"] = "17 august 2026"
+        client = Mock()
+        client.extract.return_value = json.dumps(entities, ensure_ascii=False)
+
+        result = extract_event_entities(
+            client,
+            {"id_eveniment": "test-event"},
+            {"continut": "Articol de test."},
+        )
+
+        self.assertEqual(result["data_eveniment"], "2026-08-17")
 
     def test_duplicate_locality_is_not_inferred_as_commune(self):
         entities = {"localitate": "Buceș", "comuna": "Buceș"}

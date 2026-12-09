@@ -1,13 +1,19 @@
 import argparse
 import csv
+import os
+import shutil
+import tempfile
 from datetime import date
 from pathlib import Path
 
 from enrich_county_events import (
     ARTICLE_FIELDS,
+    INPUT_DIR,
     OUTPUT_FIELDS,
     OUTPUT_DIR,
     ROOT,
+    SOURCE_DIR,
+    _prepare_county_inputs,
     create_ollama_client,
     enrich_county,
 )
@@ -16,6 +22,10 @@ from weather_enrichment import WEATHER_FIELDS, meteo_enrichment
 
 
 FINAL_FIELDS = [*OUTPUT_FIELDS, *WEATHER_FIELDS]
+OUTPUT_DIRS_TO_CHECK = (
+    OUTPUT_DIR,
+    ROOT / "data" / "enriched_ollama_v2",
+)
 
 
 REQUIRED_FIELDS = {
@@ -82,31 +92,6 @@ CAUSE_CATEGORIES = {
     "alta",
     "necunoscuta",
 }
-COUNTY_ORDER = [
-    "harghita",
-    "hunedoara",
-    "ialomita",
-    "iasi",
-    "ilfov",
-    "maramures",
-    "mehedinti",
-    "mures",
-    "neamt",
-    "olt",
-    "prahova",
-    "satumare",
-    "salaj",
-    "sibiu",
-    "suceava",
-    "teleorman",
-    "timis",
-    "tulcea",
-    "vaslui",
-    "valcea",
-    "vrancea",
-]
-
-
 def _event_ids(path: Path) -> list[str]:
     with path.open(encoding="utf-8-sig", newline="") as input_file:
         rows = list(csv.DictReader(input_file))
@@ -216,6 +201,83 @@ def _has_matching_geocoded_file(
     return [row["id_eveniment"] for row in rows] == expected_ids
 
 
+def _has_matching_final_output(path: Path, expected_ids: list[str]) -> bool:
+    if not path.is_file():
+        return False
+    with path.open(encoding="utf-8-sig", newline="") as input_file:
+        reader = csv.DictReader(input_file)
+        if reader.fieldnames != FINAL_FIELDS:
+            return False
+    try:
+        _validate_final_output(path, expected_ids)
+    except ValueError:
+        return False
+    return True
+
+
+def _find_existing_final_output(
+    county: str,
+    expected_ids: list[str],
+    output_dirs: tuple[Path, ...],
+) -> Path | None:
+    checked: set[Path] = set()
+    for output_dir in output_dirs:
+        if output_dir in checked:
+            continue
+        checked.add(output_dir)
+        final_path = output_dir / f"{county}_final.csv"
+        if _has_matching_final_output(final_path, expected_ids):
+            return final_path
+    return None
+
+
+def _has_matching_weather_file(
+    path: Path,
+    expected_ids: list[str],
+    required_fields: set[str],
+) -> bool:
+    if not path.is_file():
+        return False
+    with path.open(encoding="utf-8-sig", newline="") as input_file:
+        reader = csv.DictReader(input_file)
+        if set(reader.fieldnames or []) != required_fields:
+            return False
+        rows = list(reader)
+    return [row["id_eveniment"] for row in rows] == expected_ids
+
+
+def _write_fixed_final_output(source_path: Path, output_path: Path) -> None:
+    with source_path.open(encoding="utf-8-sig", newline="") as source_file:
+        reader = csv.DictReader(source_file)
+        source_fields = set(reader.fieldnames or [])
+        if missing := set(FINAL_FIELDS) - source_fields:
+            raise ValueError(
+                f"Weather output is missing final fields: {sorted(missing)}."
+            )
+        rows = list(reader)
+
+    temporary_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8-sig",
+            newline="",
+            dir=output_path.parent,
+            suffix=".tmp",
+            delete=False,
+        ) as temporary_file:
+            temporary_path = temporary_file.name
+            writer = csv.DictWriter(temporary_file, fieldnames=FINAL_FIELDS)
+            writer.writeheader()
+            writer.writerows(
+                {field: row[field] for field in FINAL_FIELDS} for row in rows
+            )
+        os.replace(temporary_path, output_path)
+    finally:
+        if temporary_path and os.path.exists(temporary_path):
+            os.unlink(temporary_path)
+
+
 def run_county_pipeline(
     county: str,
     limit: int | None = None,
@@ -238,11 +300,18 @@ def run_county_pipeline(
         geo_enrichment(enriched_path, geocoded_path)
 
     final_path = output_dir / f"{county}_final.csv"
+    weather_checkpoint_path = output_dir / f"{county}_weather_checkpoint.csv"
+    weather_fields = enriched_fields | set(WEATHER_FIELDS)
+    if not weather_checkpoint_path.exists() and _has_matching_weather_file(
+        final_path, ids, weather_fields
+    ):
+        shutil.copy2(final_path, weather_checkpoint_path)
     meteo_enrichment(
         geocoded_path,
-        final_path,
+        weather_checkpoint_path,
         ROOT / "data" / "romania_judete.geojson",
     )
+    _write_fixed_final_output(weather_checkpoint_path, final_path)
     _validate_final_output(final_path, ids)
     return final_path
 
@@ -252,10 +321,35 @@ def run_all_counties(
     output_dir: Path = OUTPUT_DIR,
 ) -> list[Path]:
     results = []
-    for county in COUNTY_ORDER:
-        input_path = ROOT / "articole_curate" / "per_judet" / f"{county}_incendii.csv"
-        if not input_path.is_file():
-            raise FileNotFoundError(f"Missing county input: {input_path}")
+    input_paths = sorted(INPUT_DIR.glob("*_incendii.csv"))
+    if not input_paths:
+        raise FileNotFoundError(f"No county input files found in {INPUT_DIR}.")
+
+    output_dirs = (*OUTPUT_DIRS_TO_CHECK, output_dir)
+    for input_path in input_paths:
+        county = input_path.stem[: -len("_incendii")]
+        multi_path = INPUT_DIR / f"{county}_incendii_multi.csv"
+        event_rows, _ = _prepare_county_inputs(
+            input_path,
+            multi_path,
+            SOURCE_DIR,
+        )
+        if limit is not None:
+            event_rows = event_rows[:limit]
+        expected_ids = [event["id_eveniment"] for event in event_rows]
+        existing_final = _find_existing_final_output(
+            county,
+            expected_ids,
+            output_dirs,
+        )
+        if existing_final is not None:
+            print(
+                f"Skipping county pipeline: {county}; matching final already exists "
+                f"at {existing_final}",
+                flush=True,
+            )
+            results.append(existing_final)
+            continue
         print(f"Starting county pipeline: {county}", flush=True)
         results.append(
             run_county_pipeline(county, limit=limit, output_dir=output_dir)
@@ -269,7 +363,7 @@ def main() -> None:
     )
     parser.add_argument(
         "county",
-        help="County filename stem (e.g. iasi) or 'all' for all 21 counties.",
+        help="County filename stem (e.g. iasi) or 'all' for every county input file.",
     )
     parser.add_argument(
         "--limit",

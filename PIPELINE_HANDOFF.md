@@ -116,7 +116,8 @@ From the project root, run one county at a time:
 .\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py <county>
 ```
 
-Use `--limit 1` for a test row. Run all requested counties sequentially with:
+Use `--limit 1` for a test row. `all` discovers every main
+`*_incendii.csv` input in `articole_curate/per_judet` and runs them sequentially:
 
 ```powershell
 .\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py all
@@ -124,8 +125,12 @@ Use `--limit 1` for a test row. Run all requested counties sequentially with:
 
 The final result for each county is
 `data/enriched_ollama/<county>_final.csv`. Intermediate `_enriched.csv` and
-`_geocoded.csv` files are resumable checkpoints. If inputs change, use a fresh
-output folder so old event IDs/checkpoints cannot be reused:
+`_geocoded.csv` and `_weather_checkpoint.csv` files are resumable checkpoints.
+The final CSV keeps the fixed 48-column schema; input-only event annotations
+remain in the weather checkpoint. `all` skips a county when a valid final with
+the same event IDs is already in `data/enriched_ollama/` or
+`data/enriched_ollama_v2/`. To intentionally reprocess matching IDs, move the
+existing final files out of both folders before running:
 
 ```powershell
 .\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py all --output-dir .\data\enriched_ollama_v2

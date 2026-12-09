@@ -9,7 +9,7 @@ import re
 import tempfile
 import unicodedata
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -67,6 +67,20 @@ CAUSE_CATEGORIES = (
     "alta",
     "necunoscuta",
 )
+ROMANIAN_MONTHS = {
+    "ianuarie": 1,
+    "februarie": 2,
+    "martie": 3,
+    "aprilie": 4,
+    "mai": 5,
+    "iunie": 6,
+    "iulie": 7,
+    "august": 8,
+    "septembrie": 9,
+    "octombrie": 10,
+    "noiembrie": 11,
+    "decembrie": 12,
+}
 CONFIDENCE_LEVELS = ("ridicata", "medie", "scazuta")
 EVENT_TYPES = (
     "vegetatie",
@@ -326,6 +340,7 @@ Reguli:
   trebuie să fie false. Dacă data rămâne incertă, data_eveniment este null și
   data_sigura este false. Folosește data publicării numai pentru o expresie relativă
   explicită din articol, niciodată ca dată implicită.
+- Scrie data_eveniment strict ca YYYY-MM-DD, fără oră, sau null.
 - Pentru incredere folosește exclusiv ridicata, medie sau scazuta. Ridicata cere
   ca incendiul, data și satul/orașul să fie toate explicite în text. Medie dacă
   unul este dedus sau apare doar comuna. Scazuta dacă data/locul sunt incerte,
@@ -383,6 +398,42 @@ def normalize_commune(
     return entities
 
 
+def _normalize_event_date(event_date: str) -> str:
+    value = event_date.strip()
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        pass
+
+    try:
+        return datetime.fromisoformat(value).date().isoformat()
+    except ValueError:
+        pass
+
+    match = re.fullmatch(
+        r"(\d{1,2})\s+([a-zA-ZăâîșțĂÂÎȘȚ]+)\s+(\d{4})",
+        value,
+        flags=re.IGNORECASE,
+    )
+    if not match or match.group(2).casefold() not in ROMANIAN_MONTHS:
+        raise ValueError(
+            "data_eveniment must use YYYY-MM-DD, an ISO datetime, or "
+            "a Romanian date such as '17 august 2026'."
+        )
+
+    day, month_name, year = match.groups()
+    try:
+        return date(
+            int(year),
+            ROMANIAN_MONTHS[month_name.casefold()],
+            int(day),
+        ).isoformat()
+    except ValueError as error:
+        raise ValueError(
+            "data_eveniment is not a valid Romanian calendar date."
+        ) from error
+
+
 def extract_event_entities(
     client: OllamaClient,
     event: dict[str, str],
@@ -399,6 +450,9 @@ def extract_event_entities(
         ) from error
     normalize_commune(entities, article_text)
     try:
+        event_date = entities.get("data_eveniment")
+        if isinstance(event_date, str):
+            entities["data_eveniment"] = _normalize_event_date(event_date)
         validate_entities(entities)
     except ValueError as error:
         raise ValueError(

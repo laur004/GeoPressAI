@@ -6,5 +6,5 @@ __pycache__/
 .vscode/
 articole_colectate/
 articole_curate/
-data/enriched/
+data/enriched_*/
 *.csv

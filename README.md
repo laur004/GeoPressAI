@@ -155,15 +155,17 @@ Rulează toți pașii pentru un județ; `--limit` permite o probă mică:
 .\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py iasi --limit 2
 ```
 
-Pentru toate cele 21 de județe, rulează secvențial:
+Pentru toate fișierele județene `*_incendii.csv` din `articole_curate/per_judet`,
+rulează secvențial. Pipeline-ul descoperă fișierele din folder, fără o listă fixă:
 
 ```powershell
 .\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py all
 ```
 
-Fiecare județ combină fișierul principal cu `_incendii_multi.csv` dacă există.
-Dacă schimbi setul de intrare și vrei un run curat, folosește un director nou
-pentru checkpoint-uri/rezultate:
+Fiecare fișier principal este combinat cu `_incendii_multi.csv` dacă există.
+Pipeline-ul sare peste un rezultat final valid cu aceleași ID-uri găsit în
+`data/enriched_ollama/` sau `data/enriched_ollama_v2/`. Dacă ID-urile se schimbă,
+fișierele sunt procesate în directorul cerut:
 
 ```powershell
 .\.venv\Scripts\python.exe .\Scripts\run_county_pipeline.py all `
@@ -171,9 +173,9 @@ pentru checkpoint-uri/rezultate:
 ```
 
 La o întrerupere de rețea sau de cotă, relansează aceeași comandă; checkpoint-urile
-pe eveniment din `data/enriched_ollama/` evită repetarea extracțiilor,
-geocodărilor și îmbogățirilor deja finalizate. La `all --limit N`, limita se
-aplică separat fiecărui județ. Rezultatele Groq anterioare rămân separat în
+din directorul de output cerut evită repetarea extracțiilor, geocodărilor și
+îmbogățirilor deja finalizate. La `all --limit N`, limita se aplică separat
+fiecărui județ. Rezultatele Groq anterioare rămân separat în
 `data/enriched/` și nu se amestecă cu cele locale.
 Pentru un județ, pipeline-ul concatenează automat rândurile din fișierul principal
 și din `_incendii_multi.csv` în același checkpoint și același rezultat final.
