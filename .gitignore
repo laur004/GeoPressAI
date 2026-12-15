@@ -8,3 +8,4 @@ articole_colectate/
 articole_curate/
 data/enriched_*/
 *.csv
+.opencode/
