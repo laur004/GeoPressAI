@@ -1,0 +1,10 @@
+numpy
+pandas
+pyarrow
+shapely
+requests
+xarray
+zarr>=3.0
+fsspec
+aiohttp
+rasterio

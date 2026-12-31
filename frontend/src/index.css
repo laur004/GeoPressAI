@@ -1,0 +1,94 @@
+:root {
+  /* culori */
+  --bg: #f4f1ec;
+  --surface: #ffffff;
+  --surface-2: #faf8f5;
+  --surface-3: #efebe5;
+  --line: #e4dfd7;
+  --line-strong: #cfc8bd;
+  --ink: #1d232b;
+  --ink-2: #4a5360;
+  --ink-3: #7b8491;
+  --accent: #e4572e;
+  --accent-strong: #c93f18;
+  --accent-soft: #fdeee8;
+  --accent-line: #f6c5b4;
+  --hot: #bf360c;
+  --info: #1f6feb;
+  --danger-bg: #fdecec;
+  --danger: #b3261e;
+  --warn-bg: #fff6dc;
+  --warn: #8a6100;
+  --map-bg: #e8ecef;
+  color-scheme: light;
+
+  /* forma */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(29, 35, 43, 0.08), 0 1px 3px rgba(29, 35, 43, 0.06);
+  --shadow-2: 0 4px 14px rgba(29, 35, 43, 0.14), 0 1px 3px rgba(29, 35, 43, 0.08);
+  --ring: 0 0 0 3px rgba(228, 87, 46, 0.35);
+  --panel: rgba(255, 255, 255, 0.97);
+  --on-ink: #ffffff;
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+}
+
+/* Tema intunecata: se aplica prin data-theme="dark" pe <html> (vezi App.js si scriptul din index.html) */
+:root[data-theme='dark'] {
+  --bg: #14171c;
+  --surface: #1c2027;
+  --surface-2: #21262e;
+  --surface-3: #2a303a;
+  --line: #2f3641;
+  --line-strong: #434c5a;
+  --ink: #e9ecf1;
+  --ink-2: #b4bcc8;
+  --ink-3: #8791a0;
+  --accent: #f0693f;
+  --accent-strong: #ff8a64;
+  --accent-soft: #3a2119;
+  --accent-line: #6a3524;
+  --hot: #ff6a3d;
+  --info: #6aa5ff;
+  --danger-bg: #3c1f1f;
+  --danger: #ff8a82;
+  --warn-bg: #3b3115;
+  --warn: #f2c85b;
+  --map-bg: #1a1d22;
+  --panel: rgba(28, 32, 39, 0.96);
+  --on-ink: #14171c;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 4px 14px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}

@@ -1,0 +1,16 @@
+/node_modules
+/build
+/coverage
+npm-debug.log*
+
+# secrete / variabile de mediu
+.env
+.env.*
+!.env.example
+
+# date brute satelitare (FIRMS, EFFIS), se descarca
+/satelit/
+# vreme: date intermediare
+/scripts/weather/out/
+# imagini precipitatii (~27 MB), se regenereaza cu scripts/weather/export_precip_png.py
+/public/precip/

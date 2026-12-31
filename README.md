@@ -232,6 +232,29 @@ FWI preluată de la EFFIS. Statisticile de risc includ doar evenimente cu
 
 Folosim acest API pentru a localiza cat mai precis evenimentul utilizand informatia furnizata de LLM la pasul anterior(locatia producerii evenimentului).
 
+### Evenimentele negeocodate - GeoNames
+
+Pentru evenimentele la care Nominatim nu a găsit nimic (`precizie_geocodare = eroare`),
+`Scripts/geocode_missing.py` caută localitatea sau comuna în GeoNames, doar în județul
+evenimentului și doar când numele este neambiguu. Rezultatul este centrul localității,
+salvat în `data/coordonate_completate.csv`; fișierele `*_final.csv` nu se modifică.
+
+1. Descarcă <https://download.geonames.org/export/dump/RO.zip> și dezarhivează `RO.txt` în `data/geonames/`.
+2. Rulează, după pipeline:
+
+```powershell
+.\.venv\Scripts\python.exe .\Scripts\geocode_missing.py --input-dir .\data\enriched_ollama
+```
+
+În aplicație, aceste evenimente au `geo = "geonames"`. Vremea lor rămâne cea calculată
+de pipeline la nivel de județ.
+
+## Corectarea datei publicării
+
+Unele surse (ex. monitorulsv) au fost salvate cu data colectării în locul datei articolului.
+`Scripts/fix_publication_dates.py` citește data corectă din pagina articolului și scrie un CSV
+nou; fișierul original nu se modifică. Vezi exemplele cu `--help`.
+
 ## Date meteorologice - Open Meteo
 
 Folosim acest API pentru a extrage urmatoarele date de interes:
@@ -244,3 +267,13 @@ Folosim acest API pentru a extrage urmatoarele date de interes:
 ## Vizualizare harta Romaniei pe judete(Choropleth Map)
 - Folium (foloseste Leaflet.js Maps Library, dar permite generarea hartii direct din codul Python)
 - Leaflet.js pentru aplicatia web completa
+
+## Aplicația web
+
+Aplicația React este în `frontend/`; instrucțiunile sunt în [frontend/README.md](frontend/README.md).
+
+```bash
+cd frontend
+npm install
+npm start
+```

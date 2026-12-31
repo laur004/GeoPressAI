@@ -1,0 +1,1 @@
+{"first": "2019-01-01", "last": "2026-11-17", "years": ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026"], "fields": ["fwi", "tmax_mean", "tmin_mean", "precip_mean", "precip_7d", "precip_30d", "dry_days", "dry_fraction", "rh12", "wind12"]}
