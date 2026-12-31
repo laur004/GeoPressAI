@@ -1,16 +1,15 @@
 # Configurare pentru LocalNewsScraper.py
 #
 # Flux pentru o sursă nouă:
-#   1) python LocalNewsScraper.py probe https://www.site-local.ro
+#   1) python Scripts/LocalNewsScraper.py probe https://www.site-local.ro
 #      -> îți spune dacă are sitemap/RSS și îți tipărește fragmentul YAML de mai jos
 #   2) lipești fragmentul în `sources`, completezi `judet`
-#   3) python LocalNewsScraper.py run --source <id> --since 2025-01-01 --limit 50
-#      -> verifici rezultatele (data/local/<id>_incendii.csv și data/local/run_log.csv)
+#   3) python Scripts/LocalNewsScraper.py run --source <id> --since 2025-01-01 --limit 50
+#      -> verifici rezultatele (articole_colectate/<id>_incendii.csv și articole_colectate/run_log.csv)
 #
-# NOTĂ: intrările de mai jos sunt EXEMPLE. Adresele de sitemap/RSS NU au fost verificate;
-# rulează `probe` înainte să activezi (enabled: true) o sursă.
+# NOTĂ: `run --all` rulează toate sursele, în afară de cele cu `enabled: false`.
 
-output_dir: ../data/local          # relativ la acest fișier
+output_dir: articole_colectate     # relativ la acest fișier
 
 defaults:
   user_agent: "GeoPressAIResearchBot/0.1 (proiect academic; +https://github.com/laur004/GeoPressAI)"
@@ -131,12 +130,6 @@ sources:
     discovery: sitemap
     sitemap: https://www.graiul.ro/sitemap_index.xml
 
-  - id: observtot
-    name: observtot
-    judet: Mehedinti
-    discovery: rss
-    rss: https://www.observtot.ro/feed/
-
   - id: zi-de-zi
     name: zi-de-zi
     judet: Mures
@@ -217,12 +210,6 @@ sources:
     discovery: sitemap
     sitemap: https://opiniabuzau.ro/sitemap.xml
     enabled: true
-
-  - id: caon
-    name: caon
-    judet: Caras-Severin
-    discovery: sitemap
-    sitemap: https://caon.ro/sitemap_index.xml
 
   - id: observtot
     name: observtot
@@ -313,4 +300,11 @@ sources:
     judet: Ilfov
     discovery: sitemap
     sitemap: https://jurnaluldeilfov.ro/sitemap_index.xml
+    enabled: true
+
+  - id: specialarad
+    name: specialarad
+    judet: Arad
+    discovery: sitemap
+    sitemap: https://specialarad.ro/sitemap_index.xml
     enabled: true
