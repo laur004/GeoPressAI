@@ -38,6 +38,43 @@ uv pip install requests fwi-chain
 
 ## Colectarea datelor - Web Scrapper
 
+### Presa locală (`LocalNewsScraper.py`)
+
+`Scripts/LocalNewsScraper.py` colectează articolele despre incendii de vegetație de pe site-urile
+din [surse_articole.yaml](surse_articole.yaml), câte unul sau mai multe pe județ. Nu există câte un
+scraper pentru fiecare site: o sursă nouă este doar o intrare în YAML.
+
+Pași: găsește URL-urile (sitemap, RSS sau pagini de listare), le filtrează după adresă, descarcă
+articolele (respectă `robots.txt`, cu 2 secunde pauză între cereri), extrage textul cu `trafilatura`
+și păstrează doar articolele care vorbesc despre incendiu și vegetație.
+
+```powershell
+uv pip install trafilatura requests pyyaml lxml pandas
+
+# probă pe o sursă
+python .\Scripts\LocalNewsScraper.py run --source radiodelta --since 2025-01-01 --limit 50
+# toate sursele active
+python .\Scripts\LocalNewsScraper.py run --all --since 2019-01-01
+# sursă nouă: verifică sitemap/RSS și afișează fragmentul YAML
+python .\Scripts\LocalNewsScraper.py probe https://www.site-local.ro
+# câte articole relevante are un site, pe ani
+python .\Scripts\LocalNewsScraper.py years radiodelta
+```
+
+Fără `--since` se iau ultimele 90 de zile. Rulările sunt incrementale: adresele deja verificate nu se
+descarcă din nou. După schimbarea filtrelor, folosește `--ignore-visited`.
+
+Rezultatele ajung în `articole_colectate/` (nu este în git): `<id>_incendii.csv`, în formatul de 10
+coloane folosit mai departe de pipeline, `<id>_visited.tsv` (adresele verificate) și `run_log.csv`.
+Înainte de pipeline, articolele trebuie verificate și grupate pe județ în `articole_curate/per_judet/`,
+după regulile din [CLEANING_RULES.md](CLEANING_RULES.md).
+
+Teste offline: `cd Scripts`, apoi `python -m unittest test_local_news_scraper`.
+
+### Radio România (`RadioRomaniaScrapper.py`)
+
+Prima versiune, cu Playwright, pentru site-urile regionale Radio România.
+
 ### Date colectate:
 1) link-ul
 2) titlu
