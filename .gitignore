@@ -9,3 +9,8 @@ articole_curate/
 data/enriched_*/
 *.csv
 .opencode/
+
+# exceptie: coordonatele gasite de Scripts/geocode_missing.py
+!data/coordonate_completate.csv
+# GeoNames, se descarca (vezi README)
+data/geonames/
